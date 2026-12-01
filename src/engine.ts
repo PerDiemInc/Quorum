@@ -384,8 +384,15 @@ export function addParticipant<P extends Member & { name: string }>(meeting: Rot
   else meeting.cursor = participants.indexOf(upcoming);
   return agent;
 }
-/** Who writes the prompt for Claude: engineering, else the project manager, else the first. */
-export function promptWriter<P extends Staged>(participants: readonly P[]): P | undefined {
+/**
+ * Who writes the prompt for Claude: engineering, else the project manager, else the first.
+ * In an executive call the decision memo comes from the chief of staff first.
+ */
+export function promptWriter<P extends Staged>(participants: readonly P[], kind?: MeetingKind): P | undefined {
+  if (kind === 'exec')
+    return participants.find(p => stageOf(p) === 'staff')
+      ?? participants.find(p => stageOf(p) === 'project')
+      ?? participants[0];
   return participants.find(p => stageOf(p) === 'engineering')
     ?? participants.find(p => stageOf(p) === 'project')
     ?? participants[0];

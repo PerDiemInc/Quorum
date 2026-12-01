@@ -221,6 +221,11 @@ test("engineering writes the prompt, else the project manager, else the first", 
   assert.equal(pick("Product Manager", "Developer", "Project Manager"), "Developer");
   assert.equal(pick("Product Manager", "Project Manager"), "Project Manager");
   assert.equal(pick("Sales", "Designer"), "Sales");
+  // In an executive call the chief of staff writes the decision memo.
+  const memo = (...list: string[]) => promptWriter(list.map(member), "exec")!.name;
+  assert.equal(memo("CPO", "CTO", "CFO", "Chief of Staff"), "Chief of Staff");
+  assert.equal(memo("CTO", "Project Manager"), "Project Manager");
+  assert.equal(memo("CTO", "CFO"), "CTO");
 });
 
 test("the product team reuses the host's agents and creates the missing ones", () => {

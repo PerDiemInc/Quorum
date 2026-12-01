@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFiles, handoffPrompt, MAX_APPENDED_CHARS } from "../src/handoff.ts";
+import { appendFiles, handoffPrompt, MAX_APPENDED_CHARS, writeHandoff } from "../src/handoff.ts";
 import { handoffContext, normalizeAgent } from "../src/engine.ts";
 import type { Meeting } from "../src/engine.ts";
 import { fakeModel, startServer } from "./helpers/server.ts";
@@ -33,6 +33,23 @@ test("files are appended whole, fenced safely, and within a limit", () => {
   assert.match(text, /Left out because of their size[^\n]*old\.js/);
   assert.ok(!text.includes("ooooo"));
   assert.equal(appendFiles("Nothing to add.", []), "Nothing to add.");
+});
+
+test("an executive call gets a decision memo with no files after it", async () => {
+  const exec = handoffContext({ ...meeting, kind: "exec" });
+  const prompt = handoffPrompt(exec);
+  assert.match(prompt.system, /decision memo for the CEO[\s\S]*speaker called Host/);
+  assert.match(prompt.system, /Where each executive stands[\s\S]*What would change the decision/);
+  assert.match(prompt.system, /Only the CEO decides/);
+  assert.match(prompt.system, /Never pick an owner yourself[\s\S]*owner to set/);
+  assert.doesNotMatch(prompt.system, /Acceptance criteria/);
+  const memo = await writeHandoff(writer, exec, undefined, async () => "## Decision needed\nPrice.\n```\nopen");
+  // The memo is closed off and has none of the proposed files appended.
+  assert.equal(memo.text, "## Decision needed\nPrice.\n```\nopen\n```");
+  // A product meeting still gets the build prompt and its files.
+  assert.match(handoffPrompt(handoffContext(meeting)).system, /Acceptance criteria/);
+  const built = await writeHandoff(writer, handoffContext(meeting), undefined, async () => "Build it.");
+  assert.match(built.text, /## Current versions of the proposed files[\s\S]*site\/index\.html/);
 });
 
 test("the writer sees the newest discussion that fits, and is asked for a long reply", () => {

@@ -59,6 +59,18 @@ const stepNames: Record<BuildKind, string> = {
 const MAX_PREVIEWS = 6;
 /** How much has been said, without Quorum's own notes. */
 const spoken = (meeting: Meeting) => meeting.transcript.filter((m) => m.speaker !== "Quorum").length;
+/** An executive call ends in a decision memo for the CEO, not in a prompt or a build. */
+const isMemo = (meeting: Meeting) => meeting.kind === "exec";
+const handoffWords = (meeting: Meeting) =>
+  isMemo(meeting)
+    ? {
+        button: "Write the decision memo", title: "Decision memo", noun: "memo", file: "decision-memo-",
+        note: "Read it before you act on it: a model wrote it from the discussion, and only you decide.",
+      }
+    : {
+        button: "Get a prompt for Claude", title: "Prompt for Claude", noun: "prompt", file: "claude-prompt-",
+        note: "Paste it into Claude or Claude Code. Read it first: a model wrote it from the discussion, and the files at the end are drafts.",
+      };
 
 /** What the host can do once the team has been round: get a prompt, build, or go again. */
 export function createNext(app: NextApp) {
@@ -119,13 +131,21 @@ export function createNext(app: NextApp) {
     if (!meeting || !shown) return;
     const { build } = meeting;
     const paused = Boolean(build && !build.finished);
+    const memo = isMemo(meeting);
+    $("next-prompt").textContent = handoffWords(meeting).button;
     // An accepted meeting no longer changes, so only the prompt is offered.
-    $("next-build").hidden = $("next-round").hidden = accepted;
-    $("next-rebuild").hidden = accepted || !paused;
+    $("next-round").hidden = accepted;
+    $("next-build").hidden = accepted || memo;
+    $("next-rebuild").hidden = accepted || memo || !paused;
     $("next-build").textContent = paused ? "Continue build" : build ? "Build again" : "Build it here";
     $("next-round").textContent = meeting.round?.length ? "Finish this round" : "Another round";
     $("next-note").textContent = accepted
-      ? "The outcome is accepted, so the discussion is closed. You can still get a prompt for Claude."
+      ? "The outcome is accepted, so the discussion is closed. You can still get the " +
+        (memo ? "decision memo." : "prompt for Claude.")
+      : memo
+        ? meeting.rounds
+          ? "Everyone has advised. Get the decision memo, or send them round again, adding your own view first if you like."
+          : "Choose what happens next."
       : paused
         ? "The build is paused after " + build!.done + " of " + build!.steps.length + " steps."
         : build
@@ -196,6 +216,10 @@ export function createNext(app: NextApp) {
   let writing: AbortController | null = null;
   function showPrompt(meeting: Meeting) {
     const { handoff } = meeting;
+    const words = handoffWords(meeting);
+    $("handoff-title").textContent = words.title;
+    $("handoff-note").textContent = words.note;
+    $("handoff-text").setAttribute("aria-label", words.title);
     $("handoff-text").value = handoff?.text ?? "";
     $("handoff-text").hidden = !handoff;
     $("handoff-copy").disabled = $("handoff-download").disabled = !handoff;
@@ -209,12 +233,13 @@ export function createNext(app: NextApp) {
       : "";
   }
   async function write(meeting: Meeting) {
-    const writer = promptWriter(meeting.participants);
+    const writer = promptWriter(meeting.participants, meeting.kind);
     if (!writer) return;
     writing?.abort();
     const mine = (writing = new AbortController());
     showPrompt(meeting);
-    status(writer.name + " is writing the prompt. This can take a few minutes.");
+    const { noun } = handoffWords(meeting);
+    status(writer.name + " is writing the " + noun + ". This can take a few minutes.");
     const messages = spoken(meeting);
     try {
       const { text, model } = await app.ask<{ text: string; model?: string }>(
@@ -232,7 +257,7 @@ export function createNext(app: NextApp) {
       app.save();
       writing = null;
       showPrompt(meeting);
-      status("The prompt is ready.");
+      status("The " + noun + " is ready.");
       render();
     } catch (error) {
       if (mine.signal.aborted) return;
@@ -267,7 +292,9 @@ export function createNext(app: NextApp) {
     const url = URL.createObjectURL(new Blob([$("handoff-text").value], { type: "text/markdown" }));
     const link = node("a");
     link.href = url;
-    link.download = "claude-prompt-" + (slug(app.meeting()?.goal ?? "", 40) || "meeting") + ".md";
+    const meeting = app.meeting();
+    link.download = (meeting ? handoffWords(meeting).file : "claude-prompt-") +
+      (slug(meeting?.goal ?? "", 40) || "meeting") + ".md";
     link.click();
     // The download has the address by then.
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
