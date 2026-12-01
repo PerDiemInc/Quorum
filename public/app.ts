@@ -116,6 +116,7 @@ interface Elements {
   "install-model-form": Form<{ model: HTMLInputElement }>;
   "invite-more": HTMLButtonElement;
   "invite-search": HTMLInputElement;
+  "invite-exec": HTMLButtonElement;
   "invite-team": HTMLButtonElement;
   "join-dialog": HTMLDialogElement;
   "join-search": HTMLInputElement;
@@ -1048,6 +1049,7 @@ function openMeeting(m: Meeting) {
   $("meeting-panel").hidden = false;
   renderMode();
   $("goal").textContent = m.goal;
+  $("meeting-kind").textContent = m.kind === "exec" ? "Executive call (you are the CEO)" : "Product team";
   $("meeting-description").textContent = m.description || "No description";
   $("agenda").textContent = m.agenda || "No agenda";
   renderMeetingAgents();
@@ -1493,6 +1495,7 @@ $("meeting-form").addEventListener("submit", (e) => {
     ordered: true,
     status: "paused",
     mode: d.get("mode") === "voice" ? "voice" : "chat",
+    ...(d.get("kind") === "exec" ? { kind: "exec" as const } : {}),
   };
   assignVoices(m.participants, state.agents);
   if (!m.goal) {
@@ -2142,16 +2145,20 @@ $("starter-team").addEventListener("click", async () => {
     $("starter-team").disabled = false;
   }
 });
-$("invite-team").addEventListener("click", async () => {
-  $("invite-team").disabled = true;
+/** Select a one-click team and the kind of meeting it is for. */
+async function inviteTeam(kind: "product" | "exec") {
+  const button = $(kind === "exec" ? "invite-exec" : "invite-team");
+  button.disabled = true;
   error();
   try {
     const result = await addFromServer<{ state: State; team: string[]; added: string[] }>(
-      "/api/agents/product-team",
+      kind === "exec" ? "/api/agents/exec-team" : "/api/agents/product-team",
       { provider: preferredProvider },
     );
     for (const input of $("invite").querySelectorAll("input"))
       input.checked = result.team.includes(input.value);
+    for (const input of $("meeting-form").querySelectorAll<HTMLInputElement>('input[name="kind"]'))
+      input.checked = input.value === kind;
     syncChoices();
     updateInviteSelection();
     const invited = result.team
@@ -2159,15 +2166,18 @@ $("invite-team").addEventListener("click", async () => {
       .join(", ");
     $("team-status").textContent =
       "Selected " + invited + "." +
+      (kind === "exec" ? " You take the CEO's seat." : "") +
       (result.added.length
         ? " Added to your agents: " + result.added.join(", ") + ". Check their models on the Agents page."
         : "");
   } catch (err) {
     error((err as Error).message);
   } finally {
-    $("invite-team").disabled = false;
+    button.disabled = false;
   }
-});
+}
+$("invite-team").addEventListener("click", () => void inviteTeam("product"));
+$("invite-exec").addEventListener("click", () => void inviteTeam("exec"));
 
 /** Update the room presentation without starting microphone capture. */
 function renderMode() {

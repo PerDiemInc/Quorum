@@ -18,16 +18,20 @@ import {
   turnContext,
 } from "../src/engine.ts";
 import type { Agent, Meeting, Stage } from "../src/engine.ts";
-import { addProductTeam, starterAgents } from "../src/agent-templates.ts";
+import { addExecTeam, addProductTeam, executiveAgents, starterAgents } from "../src/agent-templates.ts";
 
 test("agents are classified from their names, specific roles before general words", () => {
   const cases: Record<Stage, string[]> = {
     product: ["Product Manager", "Product Owner", "Head of Product", "product-manager", "CPO"],
     design: ["Designer", "Product Designer", "UI/UX Designer", "UX Researcher", "Design Lead", "ui-ux-designer", "UX Architect"],
-    engineering: ["Developer", "Software Architect", "AI Engineer", "DevOps Engineer", "Frontend Developer", "Product Engineer", "UI Developer", "Architect", "CTO", "backend-dev"],
+    engineering: ["Developer", "Software Architect", "AI Engineer", "DevOps Engineer", "Frontend Developer", "Product Engineer", "UI Developer", "Architect", "CTO", "backend-dev", "Chief Technology Officer"],
     security: ["Security Engineer", "CISO", "security-auditor", "AppSec Lead", "Chief Information Security Officer", "Penetration Tester"],
+    marketing: ["CMO", "Chief Marketing Officer"],
+    revenue: ["CRO", "Chief Revenue Officer"],
+    finance: ["CFO", "Chief Financial Officer", "chief-finance-officer"],
     project: ["Project Manager", "project-manager", "Technical Program Manager", "Scrum Master", "Delivery Lead"],
-    other: ["QA", "QA Engineer", "Test Engineer", "Business Developer", "Developer Advocate", "Sales", "Product Marketing Manager", "Marketing", "Customer Support", "Technical Writer", "Data Analyst", "Finance Partner", "Legal & Privacy", "Devil's Advocate", "Critic", "Production Planner", "Operations Lead"],
+    staff: ["Chief of Staff", "chief-of-staff"],
+    other: ["page-cro", "CRO Specialist", "QA", "QA Engineer", "Test Engineer", "Business Developer", "Developer Advocate", "Sales", "Product Marketing Manager", "Marketing", "Customer Support", "Technical Writer", "Data Analyst", "Finance Partner", "Legal & Privacy", "Devil's Advocate", "Critic", "Production Planner", "Operations Lead"],
   };
   for (const [stage, names] of Object.entries(cases))
     for (const name of names) assert.equal(stageOf({ name }), stage, name);
@@ -239,4 +243,63 @@ test("the product team reuses the host's agents and creates the missing ones", (
   const result = addProductTeam(named, "demo");
   assert.ok(result.added.includes("Developer 2"));
   assert.ok(named.agents.slice(1).every((a) => a.provider === "ollama"));
+});
+
+const exec = ["Chief of Staff", "CFO", "CMO", "CISO", "CRO", "CTO", "CPO"];
+
+test("an executive team speaks CPO, CTO, CISO, CMO, CRO, CFO, then the chief of staff", () => {
+  assert.deepEqual(inTeamOrder(exec.map(member)).map((a) => a.name), ["CPO", "CTO", "CISO", "CMO", "CRO", "CFO", "Chief of Staff"]);
+  // Working-level roles keep their places in a product meeting.
+  assert.deepEqual(
+    inTeamOrder(["Project Manager", "Finance Partner", "CFO", "Marketing", "Developer"].map(member)).map((a) => a.name),
+    ["Developer", "CFO", "Finance Partner", "Marketing", "Project Manager"],
+  );
+  const m = room(...inTeamOrder(exec.map(member)).map((a) => a.name));
+  for (const [i, name] of m.participants.map((p) => p.name).entries())
+    assert.equal(advanceRound(m, name), i === m.participants.length - 1, name);
+  assert.equal(m.rounds, 1);
+});
+
+test("an executive call gives every seat its brief, and only that call does", () => {
+  const m = room(...inTeamOrder(exec.map(member)).map((a) => a.name));
+  m.goal = "Should we raise prices 15%?";
+  m.transcript = [];
+  const exec_ = { ...m, kind: "exec" as const };
+  const system = (name: string, meeting: Meeting = exec_) => makePrompt(member(name), turnContext(meeting)).system;
+  assert.match(system("CFO"), /executive call\. The host is the CEO/);
+  assert.match(system("CFO"), /runway and payback[\s\S]*assumption/);
+  assert.match(system("CRO"), /pipeline, deal size/);
+  assert.match(system("CTO"), /people and weeks/);
+  assert.match(system("CISO"), /compliance or customer-trust/);
+  assert.match(system("CMO"), /target segment/);
+  assert.match(system("CPO"), /the bet you would make/);
+  assert.match(system("CFO"), /name one point you disagree with/);
+  // The chief of staff closes the round and does not argue.
+  assert.match(system("Chief of Staff"), /you close the round[\s\S]*one decision the CEO must make now/);
+  assert.doesNotMatch(system("Chief of Staff"), /name one point you disagree with/);
+  assert.match(system("CPO"), /7\. Chief of Staff \(Chief of staff\)/);
+  // A product meeting keeps the product briefs.
+  assert.doesNotMatch(system("CISO", m), /executive call/);
+  assert.match(system("CISO", m), /risks[\s\S]*fix for each/);
+  assert.equal(turnContext(exec_).kind, "exec");
+  assert.equal("kind" in turnContext(m), false);
+});
+
+test("the exec team uses the host's executives first and adds the missing seats", () => {
+  const own = { ...member("CFO"), id: "mine", provider: "ollama" as const };
+  const state = { agents: [own, { ...member("Product Manager"), provider: "ollama" as const }] as Agent[], deletedAgents: [] };
+  const { team, added } = addExecTeam(state, "claude");
+  assert.deepEqual(added, ["CPO", "CTO", "CISO", "CMO", "CRO", "Chief of Staff"]);
+  assert.equal(team[5], "mine");
+  const byId = (id: string) => state.agents.find((a) => a.id === id)!;
+  assert.deepEqual(team.map((id) => byId(id).name), ["CPO", "CTO", "CISO", "CMO", "CRO", "CFO", "Chief of Staff"]);
+  assert.ok(team.filter((id) => id !== "mine").every((id) => byId(id).provider === "claude"));
+  // Asking again picks the same agents and adds nothing.
+  assert.deepEqual(addExecTeam(state), { team, added: [] });
+  // A product manager is not a CPO, and the executives do not create files.
+  assert.notEqual(byId(team[0]).name, "Product Manager");
+  for (const agent of executiveAgents) {
+    assert.equal(agent.category, "Executive");
+    assert.equal(canCreateFiles(agent), false, agent.name);
+  }
 });

@@ -23,7 +23,7 @@ import {
   chooseModel,
   claudeStatus,
 } from "./models.ts";
-import { addProductTeam, addStarterAgents } from "./agent-templates.ts";
+import { addExecTeam, addProductTeam, addStarterAgents } from "./agent-templates.ts";
 import {
   listLocal,
   readLocal,
@@ -193,13 +193,14 @@ const server = createServer(async (req, res) => {
       storeState(state);
       return json(res, 200, { state, added });
     }
-    if (req.method === "POST" && path === "/api/agents/product-team") {
+    if (req.method === "POST" && (path === "/api/agents/product-team" || path === "/api/agents/exec-team")) {
       const data = (await parseJSON(req, 1000)) as { provider?: unknown } | null;
       const provider = String(data?.provider ?? "");
       const state = JSON.parse(
         storedState() ?? '{"agents":[],"meetings":[]}',
       ) as State;
-      const result = addProductTeam(state, isProvider(provider) ? provider : undefined);
+      const addTeam = path === "/api/agents/exec-team" ? addExecTeam : addProductTeam;
+      const result = addTeam(state, isProvider(provider) ? provider : undefined);
       state.initialized = true;
       state._revision = (state._revision ?? 0) + 1;
       storeState(state);

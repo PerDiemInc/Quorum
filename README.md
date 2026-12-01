@@ -177,6 +177,24 @@ The interface is dark by default; **Light mode** in the top bar switches it.
 
 `npm run services` also starts [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a neural voice model, when there is a local image with `kokoro-onnx` and its model files in `/app/tts-models` (`ai-models:cpu` by default; set `KOKORO_IMAGE` for another). It is not downloaded for you; without it, Quorum reads with your browser's voices. Every agent gets its own voice, which you can change on its card in a meeting; your messages use a separate one. Markdown symbols are removed before speaking.
 
+## Run on a Mac without Docker
+
+```bash
+npm run mac
+```
+
+This needs Node 24+ and at least one model source: the Ollama app, Claude Code or Codex. It checks what this Mac has, starts Quorum at http://127.0.0.1:4710 and opens it in your browser:
+
+- **Models:** the [Ollama app](https://ollama.com/download) (`brew install --cask ollama`), which runs models on the Mac's GPU, unlike Ollama in Docker. Pull one with `ollama pull qwen3:8b` or larger. Claude Code and Codex are enabled when they are installed, using your own logins.
+- **Speech to text (optional):** `brew install whisper-cpp ffmpeg`, then put a whisper.cpp model such as `ggml-base.en.bin` from [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) in `.quorum/models/`. Set `WHISPER_URL` or `WHISPER_MODEL` to use another one.
+- **Voices:** your Mac's built-in voices, or Kokoro when `KOKORO_URL` is set.
+
+Set `PORT` for another port and `QUORUM_NO_OPEN=1` to skip opening the browser. Data lives in `.quorum/quorum.sqlite`, the same file as the other native setups.
+
+## Executive call
+
+Choose **Executive call** on the new-meeting form, or press **Invite the exec team**, which selects one agent per seat and chooses that type. You are the CEO. The seats speak in this order: **CPO → CTO → CISO → CMO → CRO → CFO → Chief of Staff**, who closes each round with the decisions, owners and dates, the disagreements that remain, and the decision you still have to make. Your own agents with those titles are used first (CTO, Chief Technology Officer and so on); missing seats are added in the **Executive** group, and the specialist team's CISO takes the security seat. In an executive call every seat advises rather than decides, labels numbers as known or assumed, and names a disagreement or a missed risk before agreeing. Fuller role guidance is in the included `cpo-advisor`, `cto-advisor`, `ciso-advisor`, `cmo-advisor`, `cro-advisor`, `cfo-advisor` and `chief-of-staff` skills, which you can add to any agent; on small local models they make each turn slower.
+
 ## Native quick start
 
 Node.js 24+ is required (built-in SQLite); running the app needs no npm dependencies. Run `npm start`, then open http://127.0.0.1:4710. State is stored in `.quorum/quorum.sqlite` unless `QUORUM_DATA` is set. Container data lives in a separate Docker volume and is not automatically copied from an existing native checkout.

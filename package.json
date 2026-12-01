@@ -10,6 +10,7 @@
     "start": "node src/server.ts",
     "start:cli": "QUORUM_ENABLE_CLI=1 node src/server.ts",
     "start:local": "PORT=4711 QUORUM_ENABLE_CLI=1 QUORUM_HOST_ACCESS=/dev/null OLLAMA_URL=http://127.0.0.1:11435 QUORUM_OPENAI_URL=http://127.0.0.1:8081/v1 WHISPER_URL=http://127.0.0.1:8001/v1 KOKORO_URL=http://127.0.0.1:8880/v1 node src/server.ts",
+    "mac": "node scripts/mac.ts",
     "services": "node scripts/services.ts",
     "dev": "node --watch src/server.ts",
     "test": "node --test 'test/*.test.ts'",

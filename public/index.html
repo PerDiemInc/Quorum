@@ -103,6 +103,21 @@
               <label class="field"><span class="label">Meeting description <span class="muted">(optional)</span></span><textarea class="textarea textarea--secondary textarea--full-width" name="description" maxlength="8000" rows="3" placeholder="Background the agents should know"></textarea></label>
               <label class="field"><span class="label">Agenda <span class="muted">(optional)</span></span><textarea class="textarea textarea--secondary textarea--full-width" name="agenda" maxlength="8000" rows="3" placeholder="Topics to cover, in order"></textarea></label>
             </div>
+            <fieldset class="room-choice">
+              <legend class="label">What kind of meeting?</legend>
+              <label class="radio"
+                ><input class="choice-input" type="radio" name="kind" value="product" checked /><span class="radio__content"
+                  ><span class="radio__control"><span class="radio__indicator"></span></span
+                  ><span><span data-slot="label">Product team</span><small class="muted">Work out something to build</small></span></span
+                ></label
+              >
+              <label class="radio"
+                ><input class="choice-input" type="radio" name="kind" value="exec" /><span class="radio__content"
+                  ><span class="radio__control"><span class="radio__indicator"></span></span
+                  ><span><span data-slot="label">Executive call</span><small class="muted">You are the CEO; reach a decision</small></span></span
+                ></label
+              >
+            </fieldset>
             <fieldset>
               <legend class="label">Invite agents</legend>
               <div class="filter-bar">
@@ -112,13 +127,16 @@
               <p class="muted small team-note">
                 Agents speak in this order, then start again: Product, UI/UX design, Engineering, Security, other
                 specialists, Project manager. The product team button picks one agent for each of those five stages,
-                using yours and adding built-in specialists where one is missing.
+                using yours and adding built-in specialists where one is missing. In an executive call the order is
+                CPO, CTO, CISO, CMO, CRO, CFO, then the Chief of Staff closes the round; the exec team button fills
+                those seats the same way.
               </p>
               <p id="team-status" class="muted small team-note" role="status"></p>
               <div class="filter-bar">
                 <span id="selection-count" class="muted small" aria-live="polite"></span>
                 <div class="actions">
                   <button type="button" class="button button--secondary button--sm" id="invite-team">Invite the product team</button>
+                  <button type="button" class="button button--secondary button--sm" id="invite-exec">Invite the exec team</button>
                   <button type="button" class="button button--tertiary button--sm" id="reuse-team" hidden>Use last meeting’s team</button>
                   <button type="button" class="button button--tertiary button--sm" id="invite-shown">Select shown</button>
                   <button type="button" class="button button--ghost button--sm" id="invite-clear">Clear</button>
@@ -169,6 +187,7 @@
             <details class="meeting-details">
               <summary class="button button--ghost button--sm">Meeting details</summary>
               <dl>
+                <dt>Type</dt><dd id="meeting-kind"></dd>
                 <dt>Description</dt><dd id="meeting-description"></dd>
                 <dt>Agenda</dt><dd id="agenda"></dd>
                 <dt>Agents</dt><dd id="meeting-agents"></dd>

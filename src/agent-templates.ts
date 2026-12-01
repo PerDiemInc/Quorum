@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { normalizeAgent, pickForStage, teamStages } from "./engine.ts";
+import { execStages, normalizeAgent, pickForStage, stageOf, teamStages } from "./engine.ts";
 import type { Agent, Provider, Stage, State } from "./engine.ts";
 
 /** Curated meeting roles. Sources are references, never executable instructions. */
@@ -446,6 +446,63 @@ export const starterAgents: Agent[] = [
   },
 ];
 
+const EXEC_TURN =
+  "\n\nIn this meeting, contribute one concise turn from your own seat. Lead with your recommendation, name the evidence or uncertainty, and give one concrete next step or question. Engage with other participants without repeating them. Distinguish proposals from completed work. You have no browsing, filesystem, messaging or execution tools in Quorum; never pretend to use them. Only the human, the CEO, accepts the outcome.";
+
+/** An executive role: a short brief and two skills, each pointing to the fuller included skill. */
+function executive(
+  id: string,
+  name: string,
+  brief: string,
+  library: string,
+  skills: Array<[name: string, text: string]>,
+): Agent {
+  return {
+    id: "quorum-exec-" + id,
+    name,
+    category: "Executive",
+    provider: "ollama",
+    model: "",
+    voice: "",
+    instructions: brief + EXEC_TURN,
+    skills: skills.map(([skill, text]) => ({
+      name: skill,
+      text: text + "\n\nOriginal Quorum meeting guidance. Fuller guidance: the included " + library + " skill.",
+    })),
+  };
+}
+
+/**
+ * The executive team, without the CISO, which the specialist team already has. The host is
+ * the CEO. These are added only when an executive team is invited.
+ */
+export const executiveAgents: Agent[] = [
+  executive("cpo", "CPO", "Own the product bet: which customer problem matters most, the outcome that proves it, and what to stop doing to make room. Speak for the customer when the room drifts to internal concerns.", "cpo-advisor", [
+    ["Product bets", "Frame each option as a bet: the customer, the problem, the evidence for it and the metric that would prove it. Prefer the smallest bet that teaches the most."],
+    ["Portfolio & focus", "Say what this displaces on the roadmap. Recommend one thing to cut or delay, and why that cost is worth paying."],
+  ]),
+  executive("cto", "CTO", "Own what it takes to build and run the technology, and what that costs the rest of the roadmap. Translate technical risk into business terms.", "cto-advisor", [
+    ["Build cost & risk", "Estimate effort as a range in people and weeks, with the assumptions behind it. Name the one technical risk most likely to sink the plan and how to retire it early."],
+    ["Build versus buy", "Compare building with buying or partnering on time to market, ongoing cost and lock-in. Say what the team should stop maintaining."],
+  ]),
+  executive("cmo", "CMO", "Own who the company is for and how they find it. Turn a plan into a segment, a position and a channel the market will notice.", "cmo-advisor", [
+    ["Positioning", "Name the target segment, the alternative it uses today, and the one sentence that makes this the better choice. Flag claims the product cannot yet support."],
+    ["Demand & acquisition", "Pick the channel most likely to work first, the cost of winning a customer you would accept, and the leading signal that it is working."],
+  ]),
+  executive("cro", "CRO", "Own revenue: pipeline, deals, pricing and retention. Say what the plan does to the number this quarter and next.", "cro-advisor", [
+    ["Pipeline & deals", "Describe the effect on pipeline, deal size, win rate and sales cycle, and whether the sales team can sell it without new hires or training."],
+    ["Pricing & retention", "Recommend how to price and package it, and what it does to expansion and churn. Name the customer objection you expect first."],
+  ]),
+  executive("cfo", "CFO", "Own cash, runway and return on every plan. Make the room put numbers and assumptions on what it proposes.", "cfo-advisor", [
+    ["Cost & return", "Give one-time and ongoing cost, the revenue or saving, and the payback period. Show the formula and mark each input as known or assumed."],
+    ["Runway & limits", "Say what the plan does to runway and burn. Propose a spending limit, a review date and a measurable condition for stopping."],
+  ]),
+  executive("chief-of-staff", "Chief of Staff", "Run the meeting for the CEO: keep it on the goal, and close each round with decisions, owners, open disagreements and the call the CEO must make.", "chief-of-staff", [
+    ["Decisions & owners", "List each decision taken, each action with one owner and a date, and anything agreed without an owner."],
+    ["Open questions", "Name the disagreements that remain and who holds each side, then the single decision the CEO must make now, with the options on the table."],
+  ]),
+];
+
 /** Add only missing roles; preserve customized agents, archived roles and meeting snapshots.
  * @returns Number of roles added.
  */
@@ -485,12 +542,71 @@ export function addProductTeam(
   state: Pick<State, "agents" | "deletedAgents">,
   provider?: Provider,
 ): { team: string[]; added: string[] } {
+  return assembleTeam(
+    state,
+    teamStages.map((stage: Stage & keyof typeof TEAM_ROLES) => ({
+      pick: (usable) => pickForStage(usable, stage),
+      template: starterAgents.find((a) => a.id === TEAM_ROLES[stage])!,
+    })),
+    provider,
+  );
+}
+
+/** The title that fills each executive seat; a Product Manager is not a CPO. */
+const EXEC_TITLES: Readonly<Record<(typeof execStages)[number], RegExp>> = {
+  product: /\bcpo\b|chief product officer/i,
+  engineering: /\bcto\b|chief tech(nology|nical) officer/i,
+  security: /\bciso\b|chief information security officer/i,
+  marketing: /\bcmo\b|chief marketing officer/i,
+  revenue: /^cro$|chief revenue officer/i,
+  finance: /\bcfo\b|chief financ(e|ial) officer/i,
+  staff: /chief of staff/i,
+};
+const EXEC_ROLES: Readonly<Record<(typeof execStages)[number], Agent>> = {
+  product: executiveAgents[0],
+  engineering: executiveAgents[1],
+  security: starterAgents.find((a) => a.id === "quorum-role-ciso")!,
+  marketing: executiveAgents[2],
+  revenue: executiveAgents[3],
+  finance: executiveAgents[4],
+  staff: executiveAgents[5],
+};
+
+/** Choose one agent for each executive seat, creating the ones that are missing, as for the
+ * product team. The host is the CEO, so no agent takes that seat.
+ */
+export function addExecTeam(
+  state: Pick<State, "agents" | "deletedAgents">,
+  provider?: Provider,
+): { team: string[]; added: string[] } {
+  return assembleTeam(
+    state,
+    execStages.map((stage) => ({
+      pick: (usable) => {
+        const titled = usable.filter((a) => stageOf(a) === stage && EXEC_TITLES[stage].test(a.name.trim()));
+        return titled.find((a) => !a.id.startsWith("quorum-")) ?? titled[0];
+      },
+      template: EXEC_ROLES[stage],
+    })),
+    provider,
+  );
+}
+
+interface Seat {
+  pick: (usable: Agent[]) => Agent | undefined;
+  template: Agent;
+}
+function assembleTeam(
+  state: Pick<State, "agents" | "deletedAgents">,
+  seats: readonly Seat[],
+  provider?: Provider,
+): { team: string[]; added: string[] } {
   const added: string[] = [];
-  const team = teamStages.map((stage: Stage & keyof typeof TEAM_ROLES) => {
+  const team = seats.map(({ pick, template: role }) => {
     const usable = state.agents.filter((agent) => agent.provider !== "demo");
-    const found = pickForStage(usable, stage);
+    const found = pick(usable);
     if (found) return found.id;
-    const template = structuredClone(starterAgents.find((a) => a.id === TEAM_ROLES[stage])!);
+    const template = structuredClone(role);
     // An id in use, even by a deleted agent that could be restored, is not given twice.
     if ([...state.agents, ...(state.deletedAgents ?? [])].some((a) => a.id === template.id))
       template.id = randomUUID();
