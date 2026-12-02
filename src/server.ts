@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import {
   canCreateFiles,
+  companyMemory,
   isProvider,
   normalizeAgent,
   redactKeys,
@@ -71,6 +72,7 @@ const assets = new Map<string, [file: string, type: string]>([
   ["/files.js", ["files.ts", "text/javascript; charset=utf-8"]],
   ["/preview.js", ["preview.ts", "text/javascript; charset=utf-8"]],
   ["/next.js", ["next.ts", "text/javascript; charset=utf-8"]],
+  ["/company.js", ["company.ts", "text/javascript; charset=utf-8"]],
   ["/key.js", ["key.ts", "text/javascript; charset=utf-8"]],
   ["/repository.js", ["repository.ts", "text/javascript; charset=utf-8"]],
 ]);
@@ -322,7 +324,10 @@ const server = createServer(async (req, res) => {
           : signal;
         const model = await chooseModel(agent, turn);
         // The goal, transcript and participants were checked above.
-        const meeting = data.meeting as TurnMeeting;
+        const meeting: TurnMeeting = { ...(data.meeting as TurnMeeting), company: undefined, decisions: undefined };
+        // An executive call knows the company and earlier decisions, from what is stored here.
+        if (meeting.kind === "exec")
+          Object.assign(meeting, companyMemory((JSON.parse(storedState() ?? "{}") as Partial<State>).company, meeting.id));
         const answer = writing ? writeHandoff : freshTurn;
         const result = await answer({ ...agent, model }, meeting, turn);
         if (!abort.signal.aborted)

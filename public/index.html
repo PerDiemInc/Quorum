@@ -39,6 +39,9 @@
               Agents <span id="agent-count" class="chip chip--sm">0</span
               ><span class="tabs__indicator"></span>
             </button>
+            <button id="nav-company" class="tabs__tab" type="button" aria-pressed="false">
+              Company<span class="tabs__indicator"></span>
+            </button>
             <button id="nav-settings" class="tabs__tab" type="button" aria-pressed="false">
               Settings<span class="tabs__indicator"></span>
             </button>
@@ -371,6 +374,39 @@
             <div id="agent-filter" class="filters" role="group" aria-label="Filter agents by group"></div>
           </div>
           <div id="agent-directory" class="agent-grid"></div>
+        </section>
+
+        <section class="card card--default page" id="company-panel" hidden>
+          <header class="page__header">
+            <div>
+              <h1>Company</h1>
+              <p class="muted">What every executive call knows before it starts. Product meetings do not see it.</p>
+            </div>
+          </header>
+          <form id="company-form" class="company-form">
+            <label class="field"
+              ><span class="label">Company profile</span
+              ><textarea
+                class="textarea textarea--secondary textarea--full-width"
+                name="profile"
+                maxlength="8000"
+                rows="8"
+                placeholder="Stage, product, customers, team, cash and burn, this year's goals. The executives treat these numbers as known."
+              ></textarea>
+            </label>
+            <div class="actions">
+              <button type="submit" class="button button--primary button--sm">Save profile</button>
+              <span id="company-status" class="muted small" role="status"></span>
+            </div>
+          </form>
+          <section aria-labelledby="decisions-title">
+            <h2 id="decisions-title">Decision log</h2>
+            <p class="muted small">
+              Add a decision from an executive call's decision memo. Executive calls see the newest decisions that fit,
+              and say when a plan conflicts with one. Remove anything that no longer holds.
+            </p>
+            <ol id="decision-log" class="decision-log"></ol>
+          </section>
         </section>
 
         <section class="card card--default page" id="settings-panel" hidden>
@@ -726,6 +762,7 @@
         <button id="handoff-copy" type="button" class="button button--primary button--sm">Copy</button>
         <button id="handoff-download" type="button" class="button button--secondary button--sm">Download (.md)</button>
         <button id="handoff-write" type="button" class="button button--tertiary button--sm">Write again</button>
+        <button id="handoff-log" type="button" class="button button--secondary button--sm" hidden>Add to decision log</button>
       </div>
     </dialog>
 

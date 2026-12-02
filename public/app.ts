@@ -34,6 +34,7 @@ import { createMentions } from "/mentions.js";
 import { createFiles } from "/files.js";
 import { createPreviews } from "/preview.js";
 import { createNext } from "/next.js";
+import { createCompany } from "/company.js";
 import { createRepository } from "/repository.js";
 import {
   askingForKey,
@@ -88,7 +89,7 @@ interface TurnResult {
   skipped?: boolean;
 }
 type RequestError = Error & { status?: number };
-type View = "meetings" | "agents" | "settings";
+type View = "meetings" | "agents" | "company" | "settings";
 type AgentList = "invite" | "agent";
 /** A transcript play button keeps the message it reads. */
 type PlayButton = HTMLButtonElement & { message: Message };
@@ -870,8 +871,10 @@ const files = createFiles({
   meeting: () => current,
   save: () => void save(),
 });
+const company = createCompany({ node, button, state: () => state, save: () => void save() });
 const next = createNext({
   node,
+  company,
   ask: requestModel,
   meeting: () => current,
   busy: () => Boolean(running || recording),
@@ -1860,9 +1863,12 @@ function showView(view: View) {
   const workspace = document.querySelector(".workspace")!;
   workspace.classList.toggle("settings-open", view === "settings");
   workspace.classList.toggle("agents-open", view === "agents");
+  workspace.classList.toggle("company-open", view === "company");
   $("settings-panel").hidden = view !== "settings";
   $("agents-panel").hidden = view !== "agents";
-  for (const item of ["meetings", "agents", "settings"])
+  $("company-panel").hidden = view !== "company";
+  if (view === "company") company.render();
+  for (const item of ["meetings", "agents", "company", "settings"])
     setSelected($("nav-" + item), item === view);
   clearTimeout(modelPoll);
   if (view === "settings") void refreshModels();
@@ -1967,7 +1973,7 @@ $("add-agent").addEventListener("click", () => {
   $("agent-form").elements.name.focus();
 });
 $("create-close").addEventListener("click", () => $("create-agent").close());
-for (const view of ["meetings", "agents", "settings"] as const)
+for (const view of ["meetings", "agents", "company", "settings"] as const)
   $("nav-" + view).addEventListener("click", () => showView(view));
 
 async function refreshModels() {

@@ -197,6 +197,8 @@ Choose **Executive call** on the new-meeting form, or press **Invite the exec te
 
 After a round, **What next?** offers **Write the decision memo** instead of a prompt for Claude or a build. The Chief of Staff (else the project manager, else the first agent) writes it with these headings: Decision needed, Recommendation, Options considered, Where each executive stands, Disagreements, Risks, Numbers and assumptions, Action items, Open questions for the CEO, What would change the decision. Only what you said as Host is marked decided; numbers keep their source and whether they are known or assumed; action items keep the owner and date the discussion gave them, or say "owner to set". No files are appended. **Copy** or **Download (.md)** it; it is kept with the meeting like the prompt.
 
+Executive calls remember the company. On the **Company** page, write a profile (stage, product, customers, team, cash and burn, goals), which every executive call is given and treats as known. In the memo window, **Add to decision log** keeps the memo's decision, recommendation and action items; later calls see the newest decisions that fit (about 4,000 characters, beside 4,000 of profile) and say when a plan conflicts with one. Adding again from the same call replaces its entry, and **Remove** on the Company page drops one. The server takes both from what is stored, never from the request, and product meetings see neither.
+
 Fuller role guidance is in the included `cpo-advisor`, `cto-advisor`, `ciso-advisor`, `cmo-advisor`, `cro-advisor`, `cfo-advisor` and `chief-of-staff` skills, which you can add to any agent; on small local models they make each turn slower.
 
 ## Native quick start

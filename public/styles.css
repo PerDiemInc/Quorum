@@ -46,7 +46,13 @@ a { color: inherit; }
 .sidebar > .button { flex: none; }
 #meeting-history { min-height: 0; }
 .workspace { display: flex; flex-direction: column; min-width: 0; }
-.workspace.settings-open #new-panel, .workspace.settings-open #meeting-panel, .workspace.agents-open #new-panel, .workspace.agents-open #meeting-panel { display: none; }
+.workspace.settings-open #new-panel, .workspace.settings-open #meeting-panel, .workspace.agents-open #new-panel, .workspace.agents-open #meeting-panel, .workspace.company-open #new-panel, .workspace.company-open #meeting-panel { display: none; }
+.company-form { display: flex; flex-direction: column; gap: 0.75rem; }
+.company-form .actions { align-items: center; }
+.decision-log { display: flex; flex-direction: column; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.decision-log li { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem; border-radius: 1rem; background: var(--surface-secondary); }
+.decision-log__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.decision-log__text { margin: 0; white-space: pre-wrap; }
 .card { min-width: 0; }
 .page { gap: 1.25rem; padding: 1.75rem; }
 .page__header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.75rem; }

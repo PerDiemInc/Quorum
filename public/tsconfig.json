@@ -12,6 +12,7 @@
       "/files.js": ["./files.ts"],
       "/preview.js": ["./preview.ts"],
       "/next.js": ["./next.ts"],
+      "/company.js": ["./company.ts"],
       "/key.js": ["./key.ts"],
       "/repository.js": ["./repository.ts"]
     }

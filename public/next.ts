@@ -13,6 +13,8 @@ import type { Agent, Build, BuildKind, FileBlock, Meeting, ProjectFile } from "/
 
 /** What the "What next?" card needs from the page. */
 export interface NextApp {
+  /** The decision log an executive call's memo can be added to. */
+  company: { log: (meeting: Meeting, memo: string) => boolean; logged: (meeting: Meeting) => boolean };
   node: <Tag extends keyof HTMLElementTagNameMap>(
     tag: Tag,
     text?: string,
@@ -40,6 +42,7 @@ interface Elements {
   "handoff-copy": HTMLButtonElement;
   "handoff-dialog": HTMLDialogElement;
   "handoff-download": HTMLButtonElement;
+  "handoff-log": HTMLButtonElement;
   "handoff-text": HTMLTextAreaElement;
   "handoff-write": HTMLButtonElement;
   "next-build": HTMLButtonElement;
@@ -223,6 +226,9 @@ export function createNext(app: NextApp) {
     $("handoff-text").value = handoff?.text ?? "";
     $("handoff-text").hidden = !handoff;
     $("handoff-copy").disabled = $("handoff-download").disabled = !handoff;
+    $("handoff-log").hidden = !isMemo(meeting);
+    $("handoff-log").disabled = !handoff;
+    $("handoff-log").textContent = app.company.logged(meeting) ? "Update the decision log" : "Add to decision log";
     $("handoff-write").disabled = Boolean(writing);
     $("handoff-write").textContent = handoff ? "Write again" : "Try again";
     $("handoff-by").textContent = handoff
@@ -298,6 +304,14 @@ export function createNext(app: NextApp) {
     link.click();
     // The download has the address by then.
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  });
+  $("handoff-log").addEventListener("click", () => {
+    const meeting = app.meeting();
+    if (!meeting?.handoff || !isMemo(meeting)) return;
+    if (app.company.log(meeting, meeting.handoff.text)) {
+      showPrompt(meeting);
+      status("Added to the decision log. Later executive calls will see it; edit it on the Company page.");
+    }
   });
   $("handoff-close").addEventListener("click", () => $("handoff-dialog").close());
   $("handoff-dialog").addEventListener("close", () => {
